@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>ANIMATE size test</title>
+<body style="margin:0;font-family:monospace;background:#fff">
+<div>SMALL FRAME 400x700:</div>
+<iframe id="f1" src="./index.html?fresh=7ca42e3" width="400" height="700" style="border:2px solid red"></iframe>
+<div>WIDE FRAME 1100x750:</div>
+<iframe id="f2" src="./index.html?fresh=7ca42e3" width="1100" height="750" style="border:2px solid blue"></iframe>
+<pre id="out" style="font-size:16px">waiting...</pre>
+<script>
+setTimeout(() => {
+  const lines = [];
+  for (const id of ['f1', 'f2']) {
+    const fr = document.getElementById(id);
+    try {
+      const doc = fr.contentDocument;
+      const host = doc.getElementById('canvasHost');
+      const cv = doc.querySelector('#canvasHost canvas');
+      lines.push(id + ': host=' + host.clientWidth + 'x' + host.clientHeight +
+        ' canvas=' + (cv ? cv.width + 'x' + cv.height : 'NONE'));
+    } catch (e) { lines.push(id + ': ERROR ' + e.message); }
+  }
+  document.getElementById('out').textContent = lines.join('\n');
+}, 7000);
+</script>
+</body>
