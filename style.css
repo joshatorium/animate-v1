@@ -393,3 +393,14 @@ body {
   .rail-hint { display: none; }
   #rightPanel { width: auto; overflow-y: visible; border-left: none; }
 }
+
+/* ===== Short windows: shrink the fixed parts =====
+   In a short window the timeline ate near half the screen:
+   its help line wraps to three lines and the ruler is tall.
+   Under this height both shrink, and the bars get tighter. */
+@media (max-height: 700px) {
+  #ruler { height: 40px; }
+  .tl-small { display: none; }
+  #timelineBar { padding: 5px 10px 4px; }
+  #topbar { padding: 6px 10px; }
+}
