@@ -127,10 +127,10 @@ a.btn { text-decoration: none; display: inline-block; }
 
 /* ===== Timeline (bottom) ===== */
 #timelineBar { background: #1e2026; border-top: 1px solid #6e7682; padding: 8px 14px 6px; }
-.tl-row { display: flex; align-items: center; gap: 10px; }
+.tl-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .tl-title { font-weight: 800; font-size: 16.5px; margin-right: 4px; }
 .frame-readout { font-size: 15.5px; font-variant-numeric: tabular-nums; }
-.status-msg { color: #ffb042; font-size: 14px; }
+.status-msg { color: #ffb042; font-size: 14px; flex: 1 1 150px; min-width: 0; }
 .tl-spacer { flex: 1; }
 .speed-label { color: #aab2be; font-size: 14px; }
 #ruler { display: block; width: 100%; height: 62px; margin-top: 7px; cursor: pointer; }
@@ -392,5 +392,4 @@ body {
   }
   .rail-hint { display: none; }
   #rightPanel { width: auto; overflow-y: visible; border-left: none; }
-  .tl-row { flex-wrap: wrap; }
 }
