@@ -1951,6 +1951,20 @@ if (new URLSearchParams(location.search).has('debuglegs')) {
     }
     lines.push('template=' + template + ' ballRadius=' + ballRadius.toFixed(3) + ' legKids=' +
       (walkerLegRoot ? walkerLegRoot.children.length : -1));
+    // Size facts: window, canvas host, canvas, and where the
+    // main blocks sit on the page (for small-window checks).
+    const cv = renderer ? renderer.domElement : null;
+    lines.push('win=' + window.innerWidth + 'x' + window.innerHeight +
+      ' host=' + (host ? host.clientWidth + 'x' + host.clientHeight : '?') +
+      ' canvas=' + (cv ? cv.width + 'x' + cv.height : '?') +
+      ' mq880=' + window.matchMedia('(max-width: 880px)').matches);
+    for (const id of ['toolrail', 'viewWrap', 'rightPanel', 'timelineBar']) {
+      const el = document.getElementById(id);
+      if (!el) { lines.push(id + ': MISSING'); continue; }
+      const r = el.getBoundingClientRect();
+      lines.push(id + ': x' + Math.round(r.x) + ' y' + Math.round(r.y) +
+        ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+    }
     pre.textContent = lines.join('\n');
   };
   setInterval(spots, 700);
