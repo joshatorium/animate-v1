@@ -8,7 +8,7 @@ body {
 button, select, input { font-family: inherit; }
 .hidden { display: none !important; }
 
-#app { display: flex; flex-direction: column; height: 100vh; }
+#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 
 /* ===== Buttons ===== */
 .btn {
@@ -375,4 +375,22 @@ body {
 }
 @media (max-width: 760px) {
   #tutorialCard { left: 10px; bottom: 112px; width: calc(100vw - 20px); }
+}
+
+/* ===== Small windows: stack the parts so the whole app fits =====
+   On a narrow window the side-by-side row pushed the right
+   panel and the timeline off the screen. Under this width
+   the parts stack in one scrolling column: the 3D view on
+   top, then the tools as a strip, then the right panel. */
+@media (max-width: 880px) {
+  #topbar { flex-wrap: wrap; gap: 10px; padding: 8px 10px; }
+  #middle { flex-direction: column; overflow-y: auto; }
+  #viewWrap { flex: none; height: 46vh; min-height: 250px; order: -1; }
+  #toolrail {
+    width: auto; flex-direction: row; flex-wrap: wrap;
+    border-right: none;
+  }
+  .rail-hint { display: none; }
+  #rightPanel { width: auto; overflow-y: visible; border-left: none; }
+  .tl-row { flex-wrap: wrap; }
 }

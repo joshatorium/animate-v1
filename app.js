@@ -9,6 +9,12 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 
+// The boot watch in index.html looks for this flag. If the
+// app code never runs (an old browser with no import maps,
+// or the code files fail to load), the watch shows a plain
+// note instead of a blank page.
+window.__animateBooted = true;
+
 // ---------- Small helpers ----------
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2682,6 +2688,7 @@ async function playblast() {
   if (playblastActive) return;
   const mime = pickMime();
   if (!mime) { say('This browser can not record a movie.'); return; }
+  if (!renderer.domElement.captureStream) { say('This browser can not record a movie.'); return; }
   playblastActive = true; pbCancel = false;
   stopPlay();
   const savedFrame = currentFrame;

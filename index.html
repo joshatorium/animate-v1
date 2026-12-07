@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=52">
+<link rel="stylesheet" href="style.css?v=53">
 <!-- Three.js r160 from CDN. No build step, no npm. -->
 <script type="importmap">
 {
@@ -301,6 +301,18 @@
 <input type="file" id="openFile" accept=".json,application/json" class="hidden">
 <input type="file" id="fbxFile" accept=".fbx" class="hidden">
 
-<script type="module" src="app.js?v=52"></script>
+<div id="bootNote" class="hidden" style="position:fixed;top:18%;left:50%;transform:translateX(-50%);z-index:200;max-width:88vw;background:#fffef7;color:#23272e;border:2px solid #23272e;border-radius:12px;padding:16px 20px;font-size:17px;line-height:1.5;text-align:center;">
+  This app needs a newer browser.<br>
+  Please update your browser, or try Chrome, Edge, Firefox, or Safari 16.4 or newer.
+</div>
+<script>
+  // Boot watch: if the app code does not run in 9 seconds,
+  // show the note above instead of a blank page. The app
+  // sets window.__animateBooted as soon as its code starts.
+  setTimeout(function () {
+    if (!window.__animateBooted) document.getElementById('bootNote').classList.remove('hidden');
+  }, 9000);
+</script>
+<script type="module" src="app.js?v=53"></script>
 </body>
 </html>
