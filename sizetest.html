@@ -2,11 +2,11 @@
 <meta charset="utf-8">
 <title>ANIMATE size test</title>
 <body style="margin:0;font-family:monospace;background:#fff">
-<div>SMALL FRAME 400x700:</div>
-<iframe id="f1" src="./index.html?fresh=7ca42e3" width="400" height="700" style="border:2px solid red"></iframe>
+<div>SMALL FRAME 400x700 (with readout):</div>
+<iframe id="f1" src="./index.html?debuglegs=1" width="400" height="700" style="border:2px solid red"></iframe>
 <div>WIDE FRAME 1100x750:</div>
-<iframe id="f2" src="./index.html?fresh=7ca42e3" width="1100" height="750" style="border:2px solid blue"></iframe>
-<pre id="out" style="font-size:16px">waiting...</pre>
+<iframe id="f2" src="./index.html?fresh=1" width="1100" height="750" style="border:2px solid blue"></iframe>
+<pre id="out" style="font-size:15px;white-space:pre-wrap">waiting...</pre>
 <script>
 setTimeout(() => {
   const lines = [];
@@ -18,9 +18,11 @@ setTimeout(() => {
       const cv = doc.querySelector('#canvasHost canvas');
       lines.push(id + ': host=' + host.clientWidth + 'x' + host.clientHeight +
         ' canvas=' + (cv ? cv.width + 'x' + cv.height : 'NONE'));
+      const pre = doc.getElementById('debugLegs');
+      if (pre) lines.push(id + ' PANEL:\n' + pre.textContent);
     } catch (e) { lines.push(id + ': ERROR ' + e.message); }
   }
   document.getElementById('out').textContent = lines.join('\n');
-}, 7000);
+}, 8000);
 </script>
 </body>
