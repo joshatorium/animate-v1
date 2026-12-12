@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=58">
+<link rel="stylesheet" href="style.css?v=59">
 <!-- Three.js r160 from CDN. No build step, no npm. -->
 <script type="importmap">
 {
@@ -27,9 +27,9 @@
     <div class="top-group">
       <button id="btnOpen" class="btn">Open</button>
       <button id="btnSave" class="btn">Save</button>
-      <button id="btnTutorial" class="btn green">Tutorial</button>
     </div>
     <div class="top-group top-right">
+      <button id="btnTutorial" class="btn green" title="Open the tutorials">Tutorials</button>
       <button id="btnGetMaya" class="btn blue">Get from Maya</button>
       <button id="btnSendMaya" class="btn blue">Send to Maya</button>
       <select id="lessonSelect" class="lesson-pick" title="Pick a lesson">
@@ -330,6 +330,6 @@
     if (!window.__animateBooted) document.getElementById('bootNote').classList.remove('hidden');
   }, 9000);
 </script>
-<script type="module" src="app.js?v=58"></script>
+<script type="module" src="app.js?v=59"></script>
 </body>
 </html>
