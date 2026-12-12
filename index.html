@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=56">
+<link rel="stylesheet" href="style.css?v=57">
 <!-- Three.js r160 from CDN. No build step, no npm. -->
 <script type="importmap">
 {
@@ -120,6 +120,12 @@
             <input type="number" step="1" class="chan-input" data-chan="rotateX" title="Rotate X">
             <input type="number" step="1" class="chan-input" data-chan="rotateY" title="Rotate Y">
             <input type="number" step="1" class="chan-input" data-chan="rotateZ" title="Rotate Z">
+          </div>
+          <div class="set-label">Scale&ensp;X / Y / Z &mdash; 1 is normal size</div>
+          <div class="set-inputs">
+            <input type="number" step="0.05" class="chan-input" data-chan="scaleX" title="Scale X">
+            <input type="number" step="0.05" class="chan-input" data-chan="scaleY" title="Scale Y">
+            <input type="number" step="0.05" class="chan-input" data-chan="scaleZ" title="Scale Z">
           </div>
         </div>
         <div id="setJoint1">
@@ -313,6 +319,6 @@
     if (!window.__animateBooted) document.getElementById('bootNote').classList.remove('hidden');
   }, 9000);
 </script>
-<script type="module" src="app.js?v=56"></script>
+<script type="module" src="app.js?v=57"></script>
 </body>
 </html>

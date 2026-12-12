@@ -1231,7 +1231,7 @@ function updateSettings() {
 }
 
 // The Settings box shows only the picked controller's own
-// values, and only two kinds: translation and rotation.
+// values: translation, rotation, and scale on the ball.
 function updateSettingsGroups() {
   const c = selectedCtrl;
   let show = 'setGroupBall', title = 'Ball control';
