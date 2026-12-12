@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=57">
+<link rel="stylesheet" href="style.css?v=58">
 <!-- Three.js r160 from CDN. No build step, no npm. -->
 <script type="importmap">
 {
@@ -226,6 +226,17 @@
   </footer>
 </div>
 
+<!-- ===== Tutorial parts menu ===== -->
+<div id="tutMenu" class="hidden">
+  <div class="tut-head">
+    <span id="tutMenuTitle">Tutorial</span>
+    <button id="tutMenuClose" class="btn small red">Close</button>
+  </div>
+  <p>Pick a part. Each part is short. Press Watch and the app shows you.</p>
+  <button id="tutPart1" class="btn green tut-part">Part 1 &mdash; The interface</button>
+  <button id="tutPart2" class="btn blue tut-part">Part 2 &mdash; Bouncing ball</button>
+</div>
+
 <!-- ===== Tutorial walkthrough card ===== -->
 <div id="tutorialCard" class="hidden" aria-live="polite">
   <div class="tut-head">
@@ -319,6 +330,6 @@
     if (!window.__animateBooted) document.getElementById('bootNote').classList.remove('hidden');
   }, 9000);
 </script>
-<script type="module" src="app.js?v=57"></script>
+<script type="module" src="app.js?v=58"></script>
 </body>
 </html>

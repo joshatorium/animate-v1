@@ -48,6 +48,7 @@ let ghostAhead = 3;   // ghosts after this frame (blue)
 let ghostBehind = 3;  // ghosts before this frame (red)
 let ghostStep = 4;    // frames between ghosts
 let autoKeyOn = false;
+let demoRun = false;         // a tutorial demo is performing
 let template = 3;            // 1 Ball, 2 Pendulum, 3 Ball+Tail, 4 Walker
 const sliders = { ballSize: 1, tailLength: 4, tailBend: 0.35, legLength: 1, armLength: 4.4 };
 
@@ -403,6 +404,7 @@ function frameViewport() {
   if (viewMode === 'persp') sph.radius = clamp(ballRadius * 5, 3.5, 40);
   else flatDist = clamp(ballRadius * 7, 4, 40);
   applyCamera();
+  if (!demoRun) tutFlags.focused = true;
   say(`Camera framed on ${label}. Alt+drag now turns around it.`);
 }
 document.querySelectorAll('.view-btn').forEach((b) =>
@@ -427,12 +429,18 @@ window.addEventListener('pointermove', (e) => {
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
     const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
     orbitTarget.addScaledVector(right, -dx * 0.01).addScaledVector(up, dy * 0.01);
+    if (!demoRun) {
+      tutFlags.panned = true;
+      if (Math.abs(dy) > Math.abs(dx)) tutFlags.boomed = true;
+    }
   } else if (e.ctrlKey || e.metaKey) {
     if (viewMode === 'persp') sph.radius = clamp(sph.radius - dy * 0.05, 3, 40);   // zoom
     else flatDist = clamp(flatDist - dy * 0.05, 4, 40);
+    if (!demoRun) tutFlags.dollied = true;
   } else {
     sph.theta -= dx * 0.008;                               // turn
     sph.phi = clamp(sph.phi - dy * 0.008, 0.15, 1.5);
+    if (!demoRun) tutFlags.orbited = true;
   }
   applyCamera();
 }, true);
@@ -444,8 +452,95 @@ renderer.domElement.addEventListener('wheel', (e) => {
   const d = Math.sign(e.deltaY) * 0.7;
   if (viewMode === 'persp') sph.radius = clamp(sph.radius + d, 3, 40);
   else flatDist = clamp(flatDist + d, 4, 40);
+  if (!demoRun) tutFlags.dollied = true;
   applyCamera();
 }, { passive: false });
+
+// Touch camera. Mouse rules do not change.
+// One finger on empty space: orbit. A finger on a control
+// or on the tool gizmo still drags that control.
+// Two fingers: pinch dollies, the pair sliding pans.
+const touchPts = new Map();
+let touchOrbit = null;   // { id, x, y } one-finger orbit candidate
+let touchPinch = null;   // { dist, mx, my } two-finger gesture
+function touchHitsRig(e) {
+  if (!charGroup) return false;
+  const rect = renderer.domElement.getBoundingClientRect();
+  const nd = new THREE.Vector2(
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1
+  );
+  raycaster.setFromCamera(nd, camera);
+  return raycaster.intersectObjects(tailCtrlMeshes, false).length > 0
+    || raycaster.intersectObject(charGroup, true).length > 0;
+}
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch' || demoRun) return;
+  touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touchPts.size === 2) {
+    const [a, b] = [...touchPts.values()];
+    touchPinch = {
+      dist: Math.hypot(a.x - b.x, a.y - b.y),
+      mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2
+    };
+    touchOrbit = null;
+    tc.enabled = false;
+  } else if (touchPts.size === 1 && !touchHitsRig(e)) {
+    touchOrbit = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  }
+});
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'touch' || !touchPts.has(e.pointerId)) return;
+  touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touchPinch && touchPts.size >= 2) {
+    const [a, b] = [...touchPts.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    if (touchPinch.dist > 0 && dist > 0) {
+      const k = touchPinch.dist / dist;   // fingers apart: closer
+      if (viewMode === 'persp') sph.radius = clamp(sph.radius * k, 3, 40);
+      else flatDist = clamp(flatDist * k, 4, 40);
+      if (Math.abs(k - 1) > 0.01 && !demoRun) tutFlags.dollied = true;
+    }
+    const dx = mx - touchPinch.mx, dy = my - touchPinch.my;
+    if (dx || dy) {
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+      orbitTarget.addScaledVector(right, -dx * 0.01).addScaledVector(up, dy * 0.01);
+      if (!demoRun) {
+        tutFlags.panned = true;
+        if (Math.abs(dy) > Math.abs(dx)) tutFlags.boomed = true;
+      }
+    }
+    touchPinch = { dist, mx, my };
+    applyCamera();
+  } else if (touchOrbit && touchOrbit.id === e.pointerId && !tc.dragging) {
+    const dx = e.clientX - touchOrbit.x, dy = e.clientY - touchOrbit.y;
+    touchOrbit.x = e.clientX; touchOrbit.y = e.clientY;
+    if (viewMode !== 'persp') {
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+      orbitTarget.addScaledVector(right, -dx * 0.01).addScaledVector(up, dy * 0.01);
+      if (!demoRun) tutFlags.panned = true;
+    } else {
+      sph.theta -= dx * 0.008;
+      sph.phi = clamp(sph.phi - dy * 0.008, 0.15, 1.5);
+      if ((dx || dy) && !demoRun) tutFlags.orbited = true;
+    }
+    applyCamera();
+  }
+});
+function touchEnd(e) {
+  if (e.pointerType !== 'touch') return;
+  touchPts.delete(e.pointerId);
+  if (touchOrbit && touchOrbit.id === e.pointerId) touchOrbit = null;
+  if (touchPts.size < 2 && touchPinch) {
+    touchPinch = null;
+    if (!altDrag && !demoRun) tc.enabled = true;
+  }
+}
+window.addEventListener('pointerup', touchEnd);
+window.addEventListener('pointercancel', touchEnd);
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('keyup', (e) => { if (e.key === 'Alt') tc.enabled = true; });
 
@@ -1395,7 +1490,7 @@ function selectControl(name) {
 }
 const raycaster = new THREE.Raycaster();
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || e.altKey || !charGroup) return;
+  if (e.button !== 0 || e.altKey || !charGroup || demoRun) return;
   if (tc.axis) return;   // the press is on the tool gizmo, not the rig
   const rect = renderer.domElement.getBoundingClientRect();
   const nd = new THREE.Vector2(
@@ -1442,18 +1537,41 @@ function setKey() {
   updateKeyTools();
   if (graphOpen) drawGraph();
 }
-$('btnSetKey').addEventListener('click', setKey);
+function setAutoKey(on) {
+  autoKeyOn = on;
+  $('btnSetKey').classList.toggle('autokey-on', autoKeyOn);
+  $('autoKeyTag').classList.toggle('hidden', !autoKeyOn);
+  if (on && !demoRun) tutFlags.autoKeyed = true;
+  say(autoKeyOn
+    ? 'Auto Key is ON. Any move sets a key at this frame. Right click Set Key to turn it off.'
+    : 'Auto Key is OFF.');
+}
+let setKeyLongPress = false;
+$('btnSetKey').addEventListener('click', () => {
+  if (setKeyLongPress) { setKeyLongPress = false; return; }
+  setKey();
+});
 // Right click on Set Key: turn Auto Key on or off.
 // With Auto Key on, any move sets a key at this frame.
 $('btnSetKey').addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  autoKeyOn = !autoKeyOn;
-  $('btnSetKey').classList.toggle('autokey-on', autoKeyOn);
-  $('autoKeyTag').classList.toggle('hidden', !autoKeyOn);
-  say(autoKeyOn
-    ? 'Auto Key is ON. Any move sets a key at this frame. Right click Set Key to turn it off.'
-    : 'Auto Key is OFF.');
+  setAutoKey(!autoKeyOn);
 });
+// Touch has no right click: a long press on Set Key
+// turns Auto Key on or off instead.
+let setKeyPressTimer = null;
+$('btnSetKey').addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') return;
+  setKeyPressTimer = setTimeout(() => {
+    setKeyLongPress = true;
+    setAutoKey(!autoKeyOn);
+  }, 600);
+});
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+  $('btnSetKey').addEventListener(ev, () => {
+    if (setKeyPressTimer) { clearTimeout(setKeyPressTimer); setKeyPressTimer = null; }
+  });
+}
 
 // Type a value in a Settings box: the pose takes the value at once.
 // With Auto Key on, the typed value also sets a key.
@@ -1473,6 +1591,7 @@ document.querySelectorAll('.chan-input').forEach((input) => {
 
 function setGhost(on) {
   ghostOn = on;
+  if (on && !demoRun) tutFlags.ghosted = true;
   $('btnGhost').classList.toggle('on', on);
   $('ghostBox').classList.toggle('hidden', !on);
   updateGhosts();
@@ -2411,6 +2530,7 @@ $('geResize').addEventListener('pointercancel', endGeWinResize);
 
 function openGraph() {
   graphOpen = true;
+  if (!demoRun) tutFlags.graphOpened = true;
   placeGraphWindow();
   $('graphOverlay').classList.remove('hidden');
   buildGeChannelList();
@@ -2830,7 +2950,13 @@ $('btnSendMaya').addEventListener('click', () => {
 let tutIndex = -1;
 let tutTimer = null;
 let tutTargetEl = null;
-const tutFlags = { sawFront: false, sawSide: false, played: false, saved: false };
+const tutFlags = {
+  sawFront: false, sawSide: false, played: false, saved: false,
+  orbited: false, dollied: false, panned: false, boomed: false, focused: false,
+  autoKeyed: false, ghosted: false, graphOpened: false
+};
+let tutPart = 1;
+let tutSteps = [];
 const TUT_SEEN_KEY = 'animate.tutorial.seen.v1';
 function tutSeen() {
   try { return localStorage.getItem(TUT_SEEN_KEY) === 'yes'; } catch { return true; }
@@ -2844,7 +2970,386 @@ function hasKey(name, frame) {
 function anyTailKey() {
   return TAIL_CHANNELS.some((name) => channels[name].length > 0);
 }
-const TUT_STEPS = [
+// ---------- Tutorial demos: the app performs the move ----------
+// Part 1 steps carry a demo. Press Watch and the app does
+// the move on the real screen: real camera, real ball,
+// real buttons. The student's work is saved first and put
+// back after: pose, keys, camera, tool, all of it.
+let demoState = null;   // { cancelled } while a demo runs
+function demoTick(ms, fn) {
+  return new Promise((resolve, reject) => {
+    const t0 = performance.now();
+    const stepFn = (now) => {
+      if (!demoState || demoState.cancelled) { reject('demo-cancel'); return; }
+      const t = Math.min(1, (now - t0) / ms);
+      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      if (fn) fn(e);
+      if (t < 1) requestAnimationFrame(stepFn);
+      else resolve();
+    };
+    requestAnimationFrame(stepFn);
+  });
+}
+const demoWait = (ms) => demoTick(ms, null);
+async function demoPose(ms, targets) {
+  const from = {};
+  for (const k in targets) from[k] = livePose[k];
+  await demoTick(ms, (t) => {
+    for (const k in targets) livePose[k] = lerp(from[k], targets[k], t);
+    applyPose();
+    updateSettings();
+  });
+}
+async function demoCam(ms, targets) {
+  const from = {
+    theta: sph.theta, phi: sph.phi, radius: sph.radius,
+    tx: orbitTarget.x, ty: orbitTarget.y, tz: orbitTarget.z
+  };
+  const to = { ...from, ...targets };
+  await demoTick(ms, (t) => {
+    sph.theta = lerp(from.theta, to.theta, t);
+    sph.phi = lerp(from.phi, to.phi, t);
+    sph.radius = lerp(from.radius, to.radius, t);
+    orbitTarget.set(
+      lerp(from.tx, to.tx, t), lerp(from.ty, to.ty, t), lerp(from.tz, to.tz, t));
+    applyCamera();
+  });
+}
+function demoKeyAt(frame, pose) {
+  setFrame(frame);
+  Object.assign(livePose, pose);
+  applyPose();
+  updateSettings();
+  writeKeys();
+  tlSelFrames.clear();
+  tlSelFrames.add(frame);
+  drawRuler();
+  updateKeyTools();
+}
+function demoBounce() {
+  demoKeyAt(1, { moveX: 0, moveY: 1.8, scaleY: 1 });
+  demoKeyAt(13, { moveX: 0, moveY: 0, scaleY: 0.7 });
+  demoKeyAt(25, { moveX: 0, moveY: 1.8, scaleY: 1 });
+}
+async function demoScrub(from, to, ms) {
+  await demoTick(ms, (t) => setFrame(Math.round(lerp(from, to, t))));
+}
+function snapshotState() {
+  return {
+    theta: sph.theta, phi: sph.phi, radius: sph.radius,
+    target: orbitTarget.clone(), flatDist, viewMode,
+    pose: { ...livePose },
+    channels: JSON.parse(JSON.stringify(channels)),
+    frame: currentFrame, tool: activeTool, ctrl: selectedCtrl,
+    ghost: ghostOn, graph: graphOpen, autoKey: autoKeyOn,
+    playing, tlSel: [...tlSelFrames]
+  };
+}
+function restoreState(s) {
+  stopPlay();
+  sph.theta = s.theta; sph.phi = s.phi; sph.radius = s.radius;
+  orbitTarget.copy(s.target);
+  flatDist = s.flatDist;
+  if (viewMode !== s.viewMode) setView(s.viewMode); else applyCamera();
+  channels = s.channels;
+  selectedCtrl = s.ctrl;
+  setFrame(s.frame);
+  frameFloat = s.frame;
+  livePose = { ...s.pose };
+  applyPose();
+  updateSettings();
+  updateSettingsGroups();
+  setTool(s.tool);
+  tlSelFrames.clear();
+  for (const f of s.tlSel) tlSelFrames.add(f);
+  updateKeyTools();
+  if (ghostOn !== s.ghost) setGhost(s.ghost); else updateGhosts();
+  if (graphOpen !== s.graph) { if (s.graph) openGraph(); else closeGraph(); }
+  else if (graphOpen) drawGraph();
+  if (autoKeyOn !== s.autoKey) setAutoKey(s.autoKey);
+  drawRuler();
+  if (s.playing) startPlay();
+}
+async function runDemo(step) {
+  if (demoState || !step.demo) return;
+  const snap = snapshotState();
+  demoState = { cancelled: false };
+  demoRun = true;
+  const btn = $('tutAction');
+  btn.disabled = true;
+  btn.textContent = 'Playing…';
+  tc.enabled = false;
+  try {
+    await step.demo();
+  } catch (e) {
+    if (e !== 'demo-cancel') console.error(e);
+  }
+  restoreState(snap);
+  demoState = null;
+  demoRun = false;
+  tc.enabled = true;
+  btn.disabled = false;
+  if (tutSteps[tutIndex] === step) btn.textContent = step.actionLabel || '▶ Watch';
+  updateTutCheck();
+}
+function cancelDemo() {
+  if (demoState) demoState.cancelled = true;
+}
+const anyKey = () => CHANNEL_NAMES.some((n) => channels[n].length > 0);
+
+// Part 1: the interface. One idea per step. Watch first,
+// then the student does the same move by hand.
+const TUT_PART1 = [
+  {
+    title: 'Welcome to ANIMATE!',
+    text: 'Part 1 shows the interface. Each step has one idea. Press Watch and the app shows you. Then you do the same move.',
+    task: 'Press Next when you are ready.',
+    target: null
+  },
+  {
+    title: 'Slide the camera',
+    text: 'The camera can slide side to side. The ball does not move. Only your view moves.',
+    task: 'Hold Alt and Shift. Drag left and right. Touch: drag with two fingers.',
+    target: '#viewWrap',
+    done: () => tutFlags.panned,
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      const tx = orbitTarget.x;
+      await demoCam(800, { tx: tx + 1.3 });
+      await demoWait(250);
+      await demoCam(800, { tx });
+    }
+  },
+  {
+    title: 'Orbit: turn around the ball',
+    text: 'Orbit turns your view around the ball. Use it to judge a pose from each side.',
+    task: 'Hold Alt. Drag. Touch: drag one finger on empty space.',
+    target: '#viewWrap',
+    done: () => tutFlags.orbited,
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      const th = sph.theta, ph = sph.phi;
+      await demoCam(1100, { theta: th + 0.85, phi: Math.max(0.2, ph - 0.15) });
+      await demoWait(250);
+      await demoCam(1100, { theta: th, phi: ph });
+    }
+  },
+  {
+    title: 'Dolly: closer and farther',
+    text: 'Dolly moves the camera closer or farther. Close for detail. Far for the whole move.',
+    task: 'Roll the mouse wheel. Touch: pinch with two fingers.',
+    target: '#viewWrap',
+    done: () => tutFlags.dollied,
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      const r = sph.radius;
+      await demoCam(900, { radius: Math.max(3.2, r * 0.45) });
+      await demoWait(250);
+      await demoCam(900, { radius: r });
+    }
+  },
+  {
+    title: 'Boom: up and down',
+    text: 'Boom slides the camera up and down, like a crane. It is the same drag as the slide, up and down.',
+    task: 'Hold Alt and Shift. Drag up and down. Touch: two fingers, up and down.',
+    target: '#viewWrap',
+    done: () => tutFlags.boomed,
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      const ty = orbitTarget.y;
+      await demoCam(800, { ty: ty + 1.3 });
+      await demoWait(250);
+      await demoCam(800, { ty });
+    }
+  },
+  {
+    title: 'Focus on the ball',
+    text: 'Focus puts the ball in the middle. It also sets the turn center on the ball. Orbit then turns around the ball.',
+    task: 'Press F.',
+    target: '#viewWrap',
+    done: () => tutFlags.focused,
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      await demoCam(700, {
+        tx: orbitTarget.x + 2.2, ty: orbitTarget.y + 1.0,
+        radius: Math.min(40, sph.radius * 1.5)
+      });
+      await demoWait(400);
+      say('Now press F. Watch the ball come to the middle.');
+      await demoWait(500);
+      frameViewport();
+      await demoWait(900);
+    }
+  },
+  {
+    title: 'The Move tool',
+    text: 'Move slides the ball. It has three arrows. Each arrow slides one way. Press W, or click Move in the Tools rail.',
+    task: 'Press W. Drag an arrow.',
+    target: '.tool-btn[data-tool="move"]',
+    done: () => activeTool === 'move',
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      selectControl('ball');
+      setTool('move');
+      const x = livePose.moveX, y = livePose.moveY;
+      await demoPose(800, { moveX: x + 1.4 });
+      await demoPose(800, { moveY: y + 1.1 });
+      await demoWait(250);
+      await demoPose(900, { moveX: x, moveY: y });
+    }
+  },
+  {
+    title: 'The Rotate tool',
+    text: 'Rotate turns the ball. It has round arrows. The red seam on the ball shows the turn. Press E, or click Rotate.',
+    task: 'Press E. Drag a round arrow.',
+    target: '.tool-btn[data-tool="rotate"]',
+    done: () => activeTool === 'rotate',
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      selectControl('ball');
+      setTool('rotate');
+      const rz = livePose.rotateZ, ry = livePose.rotateY;
+      await demoPose(900, { rotateZ: rz - 55 });
+      await demoPose(900, { rotateY: ry + 100 });
+      await demoWait(250);
+      await demoPose(900, { rotateZ: rz, rotateY: ry });
+    }
+  },
+  {
+    title: 'The Scale tool',
+    text: 'Scale changes size. Squash makes the ball flat. Stretch makes it long. Squash and stretch give a ball life. Press R, or click Scale.',
+    task: 'Press R. Drag a handle.',
+    target: '.tool-btn[data-tool="scale"]',
+    done: () => activeTool === 'scale',
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      selectControl('ball');
+      setTool('scale');
+      const sx = livePose.scaleX, sy = livePose.scaleY;
+      await demoPose(700, { scaleY: 0.55, scaleX: 1.35 });
+      await demoWait(300);
+      await demoPose(700, { scaleY: 1.3, scaleX: 0.8 });
+      await demoWait(300);
+      await demoPose(700, { scaleX: sx, scaleY: sy });
+    }
+  },
+  {
+    title: 'Set a key',
+    text: 'A key saves the pose at one frame. Set keys at two frames and the app fills the move between them. An orange diamond on the timeline marks a key. Press S, or click Set Key.',
+    task: 'Pose the ball. Press S.',
+    target: '#btnSetKey',
+    done: () => anyKey(),
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      say('Frame 1: ball up. Set a key.');
+      setFrame(1);
+      await demoPose(600, { moveX: 0, moveY: 1.8, scaleY: 1 });
+      demoKeyAt(1, { moveX: 0, moveY: 1.8, scaleY: 1 });
+      await demoWait(500);
+      say('Frame 13: ball down, squashed. Set a key.');
+      setFrame(13);
+      await demoPose(600, { moveY: 0, scaleY: 0.7 });
+      demoKeyAt(13, { moveX: 0, moveY: 0, scaleY: 0.7 });
+      await demoWait(500);
+      say('Frame 25: ball up again. Set a key.');
+      setFrame(25);
+      await demoPose(600, { moveY: 1.8, scaleY: 1 });
+      demoKeyAt(25, { moveX: 0, moveY: 1.8, scaleY: 1 });
+      await demoWait(400);
+      say('Three keys. The app fills the move between them.');
+      await demoScrub(1, 25, 1400);
+      await demoWait(400);
+    }
+  },
+  {
+    title: 'Auto Key',
+    text: 'Auto Key sets a key each time you move the ball. No need to press S. Right click Set Key to turn it on or off. Touch: press and hold Set Key.',
+    task: 'Turn Auto Key on. Move the ball. See the diamond.',
+    target: '#btnSetKey',
+    done: () => tutFlags.autoKeyed,
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      demoBounce();
+      setFrame(7);
+      say('Auto Key on. Now move the ball.');
+      setAutoKey(true);
+      await demoWait(500);
+      const x = livePose.moveX;
+      await demoPose(800, { moveX: x + 1.2 });
+      writeKeys();
+      drawRuler();
+      say('A key set itself at frame 7. See the new diamond.');
+      await demoWait(900);
+      setAutoKey(false);
+    }
+  },
+  {
+    title: 'Ghosting',
+    text: 'Ghosts show the poses near this frame. Red ghosts are before. Blue ghosts are after. They help you judge spacing. Press G, or click Ghost.',
+    task: 'Press G. Move the playhead.',
+    target: '#btnGhost',
+    done: () => tutFlags.ghosted,
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      demoBounce();
+      setFrame(13);
+      setGhost(true);
+      say('Red is before. Blue is after.');
+      await demoWait(700);
+      await demoScrub(13, 9, 900);
+      await demoScrub(9, 17, 1400);
+      await demoScrub(17, 13, 800);
+      await demoWait(400);
+      setGhost(false);
+    }
+  },
+  {
+    title: 'The timeline',
+    text: 'The timeline is time, left to right. Each number is one frame. The rose line is the playhead: the frame you see. Orange diamonds are keys. Click the ruler to move in time. Play runs the move.',
+    task: 'Click the ruler. Press Play.',
+    target: '#timelineBar',
+    done: () => tutFlags.played,
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      demoBounce();
+      setFrame(1);
+      say('Scrub: drag the playhead through time.');
+      await demoScrub(1, 25, 1500);
+      await demoWait(300);
+      setFrame(1);
+      say('Play runs the move.');
+      startPlay();
+      await demoWait(1700);
+      stopPlay();
+    }
+  },
+  {
+    title: 'The graph editor',
+    text: 'The graph editor shows each move as a curve. Steep curve: fast move. Flat curve: slow move. Drag the curve to change the feel of the move.',
+    task: 'Click OPEN GRAPH EDITOR.',
+    target: '#btnGraph',
+    done: () => tutFlags.graphOpened,
+    actionLabel: '▶ Watch',
+    demo: async () => {
+      demoBounce();
+      setFrame(1);
+      openGraph();
+      say('The curve is Move Y: up, down, up.');
+      await demoWait(700);
+      await demoScrub(1, 25, 1600);
+      await demoWait(500);
+      closeGraph();
+    }
+  },
+  {
+    title: 'You know the interface',
+    text: 'Camera: slide, orbit, dolly, boom, focus. Tools: Move, Rotate, Scale. Keys save poses. Auto Key and Ghosts help. The timeline is time. The graph editor shapes the move.',
+    task: 'Press Finish. Then press Tutorial and take Part 2: the bouncing ball.',
+    target: null
+  }
+];
+
+const TUT_PART2 = [
   {
     title: 'Welcome to ANIMATE!',
     text: 'We will make a bouncing ball. Each step has one small job.',
@@ -2998,48 +3503,73 @@ function updateTutCheck() {
   if (tutIndex < 0) return;
   if (viewMode === 'front') tutFlags.sawFront = true;
   if (viewMode === 'side') tutFlags.sawSide = true;
-  if (playing) tutFlags.played = true;
-  const step = TUT_STEPS[tutIndex];
-  const done = step.done ? step.done() : false;
+  if (playing && !demoRun) tutFlags.played = true;
+  const step = tutSteps[tutIndex];
+  const done = step && step.done ? step.done() : false;
   $('tutCheck').textContent = done ? 'Done. Press Next.' : '';
 }
 function showTutStep(i) {
-  tutIndex = clamp(i, 0, TUT_STEPS.length - 1);
-  const step = TUT_STEPS[tutIndex];
+  cancelDemo();
+  tutIndex = clamp(i, 0, tutSteps.length - 1);
+  const step = tutSteps[tutIndex];
+  $('tutMenu').classList.add('hidden');
   $('tutorialCard').classList.remove('hidden');
-  $('tutStep').textContent = `Step ${tutIndex + 1} of ${TUT_STEPS.length}`;
+  $('tutStep').textContent =
+    `Part ${tutPart} · Step ${tutIndex + 1} of ${tutSteps.length}`;
   $('tutTitle').textContent = step.title;
   $('tutText').textContent = step.text;
   $('tutTask').textContent = step.task;
   $('tutBack').disabled = tutIndex === 0;
-  $('tutNext').textContent = tutIndex === TUT_STEPS.length - 1 ? 'Finish' : 'Next';
-  $('tutAction').classList.toggle('hidden', !step.action);
-  if (step.action) $('tutAction').textContent = step.actionLabel || 'Help me';
+  $('tutNext').textContent = tutIndex === tutSteps.length - 1 ? 'Finish' : 'Next';
+  const hasAction = !!(step.action || step.demo);
+  $('tutAction').classList.toggle('hidden', !hasAction);
+  $('tutAction').disabled = false;
+  if (hasAction) $('tutAction').textContent = step.actionLabel || 'Help me';
   setTutTarget(step.target);
   updateTutCheck();
   if (!tutTimer) tutTimer = setInterval(updateTutCheck, 400);
 }
 function closeTutorial() {
+  cancelDemo();
   tutIndex = -1;
   setTutTarget(null);
   $('tutorialCard').classList.add('hidden');
+  $('tutMenu').classList.add('hidden');
   if (tutTimer) { clearInterval(tutTimer); tutTimer = null; }
   markTutSeen();
 }
-function openTutorial(startAt = 0) {
+function openTutorial(part = 1) {
   markTutSeen();
-  showTutStep(startAt);
+  tutPart = part;
+  tutSteps = part === 1 ? TUT_PART1 : TUT_PART2;
+  for (const k in tutFlags) tutFlags[k] = false;
+  showTutStep(0);
 }
-$('btnTutorial').addEventListener('click', () => openTutorial(0));
+$('btnTutorial').addEventListener('click', () => {
+  cancelDemo();
+  $('tutorialCard').classList.add('hidden');
+  setTutTarget(null);
+  $('tutMenu').classList.toggle('hidden');
+});
+$('tutMenuClose').addEventListener('click', () => {
+  $('tutMenu').classList.add('hidden');
+});
+$('tutPart1').addEventListener('click', () => openTutorial(1));
+$('tutPart2').addEventListener('click', () => openTutorial(2));
 $('tutExit').addEventListener('click', closeTutorial);
 $('tutBack').addEventListener('click', () => showTutStep(tutIndex - 1));
 $('tutNext').addEventListener('click', () => {
-  if (tutIndex >= TUT_STEPS.length - 1) closeTutorial();
-  else showTutStep(tutIndex + 1);
+  if (tutIndex >= tutSteps.length - 1) {
+    const part = tutPart;
+    closeTutorial();
+    if (part === 1) say('Part 1 done. Press Tutorial for Part 2: the bouncing ball.');
+  } else showTutStep(tutIndex + 1);
 });
 $('tutAction').addEventListener('click', () => {
-  const step = TUT_STEPS[tutIndex];
-  if (step && step.action) { step.action(); updateTutCheck(); }
+  const step = tutSteps[tutIndex];
+  if (!step) return;
+  if (step.demo) runDemo(step);
+  else if (step.action) { step.action(); updateTutCheck(); }
 });
 $('btnSave').addEventListener('click', () => { tutFlags.saved = true; });
 
@@ -3080,4 +3610,4 @@ layout();
 setFrame(FIRST_FRAME);
 renderer.setAnimationLoop(loop);
 say('Empty scene. Move the ball, then press Set Key.');
-if (!tutSeen()) openTutorial(0);
+if (!tutSeen()) openTutorial(1);
